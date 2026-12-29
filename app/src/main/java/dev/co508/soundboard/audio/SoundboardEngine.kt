@@ -59,6 +59,7 @@ class SoundboardEngine(
         get() = _statuses.value.any { it.value.isPlaying }
 
     fun play(sound: Sound) {
+        (context.applicationContext as? dev.co508.soundboard.SoundboardApp)?.sessions?.stop()
         // A player that hit an error stays in that state and ignores play(),
         // so retrying a restored file needs a fresh one.
         if (_statuses.value[sound.id] == PlaybackStatus.UNAVAILABLE) {

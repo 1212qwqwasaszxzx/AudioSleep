@@ -61,6 +61,11 @@ private val DEPENDENCIES =
             url = "https://github.com/androidx/media",
         ),
         Dependency(
+            name = "AndroidX Test (test APK only)",
+            license = "Apache License 2.0",
+            url = "https://github.com/android/android-test",
+        ),
+        Dependency(
             name = "Kotlin standard library",
             license = "Apache License 2.0",
             url = "https://github.com/JetBrains/kotlin",

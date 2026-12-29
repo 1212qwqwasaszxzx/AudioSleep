@@ -14,6 +14,11 @@ import dev.co508.soundboard.data.SoundRepository
  * Lifetime Only". No DI framework, matching the sibling app.
  */
 class SoundboardApp : Application() {
+    val sessions: dev.co508.soundboard.session.SessionController by lazy {
+        dev.co508.soundboard.session
+            .SessionController(this)
+    }
+
     /** Built on the main thread, as ExoPlayer requires. */
     val engine: SoundboardEngine by lazy { SoundboardEngine(this) }
 

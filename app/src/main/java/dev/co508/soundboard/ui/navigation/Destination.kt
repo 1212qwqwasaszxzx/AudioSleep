@@ -15,6 +15,7 @@ enum class Destination(
     @param:StringRes val labelRes: Int,
     val icon: ImageVector,
 ) {
+    Sessions("sessions", R.string.nav_sessions, Icons.Filled.GraphicEq),
     Soundboard("soundboard", R.string.nav_soundboard, Icons.Filled.GraphicEq),
     HowToUse("how-to-use", R.string.nav_how_to_use, Icons.AutoMirrored.Filled.HelpOutline),
     About("about", R.string.nav_about, Icons.Filled.Info),

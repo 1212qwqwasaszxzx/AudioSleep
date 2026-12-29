@@ -4,6 +4,7 @@
     <!-- The looping mix keeps running with the app backgrounded or the screen
          off, which Android only allows from a foreground service. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- API 33+: the ongoing playback notification is user-dismissible policy,
          so it needs runtime consent like any other. -->
@@ -37,6 +38,7 @@
             android:name=".audio.PlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <service android:name=".session.SessionPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
     </application>
 
 </manifest>

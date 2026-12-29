@@ -27,8 +27,10 @@ internal class AudioFocusHolder(
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build(),
             ).setWillPauseWhenDucked(false)
-            .setOnAudioFocusChangeListener { onChange(it) }
-            .build()
+            .setOnAudioFocusChangeListener { change ->
+                if (change == AudioManager.AUDIOFOCUS_LOSS) held = false
+                onChange(change)
+            }.build()
 
     /** Returns true when focus is held and playback may proceed. */
     fun request(): Boolean {

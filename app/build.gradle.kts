@@ -62,7 +62,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "dev.co508.soundboard"
+        applicationId = "io.github.audiosleep.mixer"
         // API 26 (Android 8.0) gives us notification channels and the modern
         // foreground-service APIs natively, with no compat branches. Matches
         // the sibling app (emotion-tracker); revisit only with a concrete
@@ -198,6 +198,9 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons.extended)
     debugImplementation(libs.compose.ui.tooling)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.serialization.json)

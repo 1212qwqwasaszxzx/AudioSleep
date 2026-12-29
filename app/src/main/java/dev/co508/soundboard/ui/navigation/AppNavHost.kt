@@ -27,9 +27,13 @@ fun AppNavHost(
 ) {
     NavHost(
         navController = navController,
-        startDestination = Destination.Soundboard.route,
+        startDestination = Destination.Sessions.route,
         modifier = modifier,
     ) {
+        composable(Destination.Sessions.route) {
+            dev.co508.soundboard.session
+                .SessionScreen(onOpenDrawer)
+        }
         composable(Destination.Soundboard.route) { SoundboardScreen(onOpenDrawer = onOpenDrawer) }
         composable(Destination.HowToUse.route) { HowToUseScreen(onOpenDrawer = onOpenDrawer) }
         composable(Destination.About.route) {

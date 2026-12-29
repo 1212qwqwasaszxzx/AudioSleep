@@ -94,3 +94,12 @@ qualifies. Compose's dynamic color API (`dynamicLightColorScheme`/
 `dynamicDarkColorScheme`, used in `ui/theme/Theme.kt`) is fine — it's a pure
 AndroidX/Compose API with no Play Services dependency, despite the "Material
 You" branding.
+
+## AudioSleep instrumented tests
+
+The fork adds AndroidX Test Runner 1.7.0 and AndroidX Test JUnit 1.3.0 in the
+**test APK only** (Apache-2.0). `./gradlew connectedDebugAndroidTest` exercises real
+MediaCodec decoding, atomic session storage, an audio-inclusive backup round-trip,
+and AudioTrack clock/pause/resume/background/screen-off service behavior using a
+nonmusical generated test signal. It needs a connected Android device/emulator.
+These tests do not establish subjective audio quality or physical route behavior.

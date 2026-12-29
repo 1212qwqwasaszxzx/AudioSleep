@@ -81,3 +81,22 @@ checks passed; do not close issues based only on controls being present.
 GitHub milestones/issues mirror these groups. README and issue updates distinguish
 implemented logic, build-verified integration, device-verified behavior and planned
 work. Upstream automatic release/store jobs are archived, not active for this fork.
+
+## GitHub tracking
+
+All issues remain open while Android acceptance is pending. The session domain
+and renderer have automated JVM coverage; Android controls and services are
+implemented and build-verified, with instrumented tests compiled but unrun.
+
+| Issue | Feature group |
+| --- | --- |
+| [#1](https://github.com/1212qwqwasaszxzx/AudioSleep/issues/1) | Timeline, repeats and event dependencies |
+| [#2](https://github.com/1212qwqwasaszxzx/AudioSleep/issues/2) | Shared PCM mixer and WAV export |
+| [#3](https://github.com/1212qwqwasaszxzx/AudioSleep/issues/3) | Speech reduction |
+| [#4](https://github.com/1212qwqwasaszxzx/AudioSleep/issues/4) | Persistence and history |
+| [#5](https://github.com/1212qwqwasaszxzx/AudioSleep/issues/5) | Waveforms, bookmarks and precision editing |
+| [#6](https://github.com/1212qwqwasaszxzx/AudioSleep/issues/6) | Schedules and transition previews |
+| [#7](https://github.com/1212qwqwasaszxzx/AudioSleep/issues/7) | Session clock and sleep timers |
+| [#8](https://github.com/1212qwqwasaszxzx/AudioSleep/issues/8) | Replacement and backups |
+| [#9](https://github.com/1212qwqwasaszxzx/AudioSleep/issues/9) | Background, screen-off, focus and routes |
+| [#10](https://github.com/1212qwqwasaszxzx/AudioSleep/issues/10) | Supplied recordings, acceptance and release |

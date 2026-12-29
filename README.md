@@ -1,146 +1,119 @@
-# Soundboard
+# AudioSleep
 
-![Screenshot of main app screen](fastlane/metadata/android/en-US/images/phoneScreenshots/1.png)
+An offline Android mixer for local audio, derived from
+[Soundboard by 508.dev](https://github.com/508-dev/soundboard). GPL-3.0; see
+[LICENSE](LICENSE), [NOTICE](NOTICE.md) and the retained in-app attribution.
+No account, telemetry, network permission, chapters or panning.
 
-An offline Android app for mixing one-shot and looping sounds. Pick audio files
-from your device, play any number of them at the same time, and set each one's volume
-independently — rain under a fan under a café, at whatever balance you like.
+**Development snapshot, not an accepted production release.** The implementation
+connects session controls to real rendering and storage. Passing host tests does
+not establish audio quality, physical-device background reliability, or completion
+of the user's acceptance scenario. Track remaining verification in the
+[roadmap](docs/ROADMAP.md) and [GitHub issues](https://github.com/1212qwqwasaszxzx/AudioSleep/issues).
 
-Free software (GPL-3), no account, no network calls, no telemetry.
+## Implemented behavior
 
-## What It Does
+- Multiple SAF file imports; read-only references to originals, independent track
+  volume, master volume and linked stereo peak protection. The original Soundboard
+  remains available from the drawer. Only one playback workspace runs at a time.
+- Named sessions with custom H:M:S duration and final fade, create/open/rename/delete,
+  duplication, track order, atomic JSON storage, automatic saves and undo/redo.
+- Zoomable waveform with A/B handles and source-time bookmark markers; exact ms
+  selection, notes, named bookmarks, and bookmark-based selections/volume events.
+- Once, total plays (including the first), custom repeat duration, or until session
+  end. Partial final iterations stop at the boundary. Independent 0-ms-disable
+  fades, every-play/outer-edge modes, and complementary linear loop crossfades.
+- Delayed/session-time/after-audio starts; multiple immediate/ramped volume changes;
+  dynamic effective-end triggers; cycle, overlap and range validation.
+- Shared sample clock, pause/resume, notification transport and foreground service;
+  route-loss pause and centralized focus handling. Per-track mute keeps its timing
+  aligned with the session. “Play audio only” auditions the selected source range.
+- Speech-controlled reduction on selected backgrounds, relative to their scheduled
+  gain, with configurable amount, threshold, attack and release.
+- Short transition previews using draft settings and a separate clock; the main
+  session stays paused without saving the draft or advancing its timeline.
+- Temporary countdown/clock-time sleep timers, presets, edit/cancel, remaining time
+  and a fade ending at the deadline. Countdown pauses; clock-time deadlines do not.
+- Missing-file replacement preserves settings and reports selections, bookmarks,
+  fades and events that need adjustment. Backups support settings-only or included
+  audio; restore reconnects included sources and renames conflicting sessions.
+- Streaming 48 kHz stereo PCM16 WAV export to the system-chosen filename/destination,
+  with progress/cancellation and errors. The same PCM renderer handles playback
+  and export, including envelopes, overlap, automation, speech reduction and limiter.
+  Temporary sleep timers and live audition mutes are excluded from exports.
 
-- **Add sounds** with the `+` button. The system file picker opens and accepts a
-  multi-selection, so a whole folder of ambience lands in one go. The files
-  themselves are never copied or moved — Soundboard just remembers where they
-  are.
-- **Play any combination at once.** The first tap plays a sound once, the next
-  switches it to looping without restarting it, and the next pauses it. Tapping
-  anywhere on a row advances the same cycle.
-- **Read long names** by tapping an ellipsized sound name to show it in full.
-- **Set each sound's volume** by tapping its volume pill, then dragging around
-  the dial. The percentage is _relative_: your device's volume keys still move
-  the whole mix together, and each sound keeps its balance within it.
-- **Keeps playing in the background** with the screen off. A notification shows
-  how many sounds are running and offers "Stop all".
-- **Remove a sound** by long-pressing its row and choosing Delete. This only
-  takes it off the board — your audio file is left exactly where it is.
-- **Open How to use** from the navigation drawer for the full guide, including
-  rearranging, audio focus, background playback, and missing files.
+## Build and develop
 
-## Install
+Android 8.0+ (API 26); compile SDK 37.0, target 36; JDK 25; Gradle wrapper 9.4.1.
+Kotlin/Compose, one Android module, no server. Use the existing checkout; a cloud
+workspace already provides isolation and does not need another worktree.
 
-| Where                                                             | Notes                                                                                                                                  |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| [GitHub Releases](https://github.com/508-dev/soundboard/releases) | Signed APK plus its SHA-256, for side-loading.                                                                                         |
-| F-Droid, our repository                                           | Add `https://508-dev.github.io/soundboard/fdroid/repo` in F-Droid → Settings → Repositories. Same signature as the GitHub Release APK. |
-| Google Play                                                       | Coming once the listing is live.                                                                                                       |
-| [f-droid.org](https://f-droid.org/packages/dev.co508.soundboard/) | Reproducible build carrying our signature, so it updates in place over the channels above. Lags a release by several days.             |
+In Android Studio, open this directory and install the required SDK/JDK. CLI:
 
-## Requirements
-
-- Android 8.0 (API 26) or newer.
-- Audio files already on your device or reachable through a document provider.
-
-## Quickstart
-
-```bash
-git clone <this repo>
-cd soundboard
-./gradlew installDebug     # with a device connected or an emulator running
+```sh
+export ANDROID_HOME=/path/to/android-sdk
+export JAVA_HOME=/path/to/jdk-25
+./gradlew ktlintCheck testDebugUnitTest lintDebug assembleDebug
+./gradlew installDebug
+adb shell am start -n io.github.audiosleep.mixer.debug/dev.co508.soundboard.MainActivity
 ```
 
-Or open the repo root in Android Studio and hit Run. First-time setup and the
-JDK note for CLI builds are in [`docs/development.md`](docs/development.md).
+In the Codex Linux environment:
 
-## Tooling
-
-Kotlin + Jetpack Compose, single Gradle module, no backend.
-
-| Component                       | Version      |
-| ------------------------------- | ------------ |
-| Android Gradle Plugin           | 9.2.0        |
-| Gradle                          | 9.4.1        |
-| Kotlin                          | 2.3.20       |
-| Compose BOM                     | 2026.08.00   |
-| Media3 (ExoPlayer)              | 1.11.0       |
-| DataStore                       | 1.2.1        |
-| minSdk / targetSdk / compileSdk | 26 / 36 / 37 |
-
-Full table and pinning policy: [`docs/tooling.md`](docs/tooling.md).
-
-## Checks
-
-```bash
-./gradlew check            # ktlint + unit tests + Android lint
-./gradlew assembleDebug    # ...and package the APK
+```sh
+bash scripts/cloud-setup.sh
+source /workspace/toolchains/activate.sh
+./gradlew check assembleDebug assembleDebugAndroidTest --max-workers=3
 ```
 
-Unit tests cover the pure logic — board mutations, persistence and its
-corruption handling, the playback-cycle decision, and the volume dial's
-angle→percent mapping. Playback,
-mixing, audio focus, and the foreground service need a real device; the manual
-pass is written up in
-[`docs/development.md`](docs/development.md#testing-audio-behavior).
+The cloud setup installs checksum-verified tools under `/workspace/toolchains`,
+uses inherited proxy routes/system CA trust, accepts SDK development licenses,
+and does not configure production signing. APK:
+`app/build/outputs/apk/debug/app-debug.apk`. Debug signing is for development;
+keep production keystores/passwords outside Git. See [tooling](docs/tooling.md).
 
-## How It Works
+With a connected device, run `./gradlew connectedDebugAndroidTest`. Instrumented
+checks exercise codecs, storage/backup and the actual AudioTrack clock/foreground
+service with a nonmusical fixture. See [acceptance checks](docs/ACCEPTANCE.md) for
+physical-device and listening checks. No audio recordings are bundled.
 
-Four small layers:
+## Operation and limits
 
-- **`data/`** — the board is one JSON document (DataStore). `SoundLibrary` holds
-  every mutation as a pure function, so the list logic tests without an Android
-  runtime. `SoundRepository` also owns the Storage Access Framework read grants.
-- **`audio/`** — `SoundboardEngine` runs one ExoPlayer per sound, which is what
-  makes simultaneous, independently-mixed, gaplessly-looping playback work.
-  Audio focus is requested once for the whole app rather than per player.
-  `PlaybackService` is a foreground service that exists only to keep the process
-  alive and show the notification.
-- **`ui/`** — a navigation drawer over four destinations (the board, How to use,
-  About, Licenses), a Compose list of cards, and the custom `Canvas` volume dial.
-- **`SoundboardApp`** — the composition root. No DI framework.
+- Edits stop and rewind playback; track/master volume sliders apply live. Slider
+  gestures group into one undo step. Stop/restart cancels the temporary sleep timer.
+  Pause retains positions, queued audio, fades, loop counts and countdown progress.
+- Crossfade must fit within half the selected range (at most two overlapping
+  voices). At internal loop boundaries it replaces per-play fades, avoiding double
+  attenuation. Fade-in + fade-out must fit the selected and effective ranges.
+- The speech detector uses 20 ms energy/zero-crossing windows on a designated
+  voice stem. It is not language recognition; music/noise in that stem can trigger
+  reduction. Listen and calibrate the threshold for the supplied recordings.
+- Original files are never overwritten. Android codecs support common mono/stereo
+  formats; unsupported/multichannel files report errors. Decoded sources use a
+  bounded read cache and temporary PCM files; allow sufficient free disk space.
+- Safety bounds: session/source duration up to seven days, 128 tracks, 2 MiB session
+  JSON, 2 GiB decoded/source archive entry, 4 GiB total restored audio. Standard
+  RIFF WAV exports must remain below 4 GiB (roughly 6 h 12 min at 48 kHz stereo).
+  Longer-session compressed/RF64 export is not implemented.
+- Transition previews do not alter main progress. A clock-time timer can expire
+  while paused; resuming after its deadline stops immediately. The earlier of the
+  saved session end and temporary timer wins. Temporary timers are not saved.
+- Settings-only backups retain references; permissions do not transfer to another
+  installation. Use Replace file if a source cannot be accessed. Included-audio
+  restore copies only explicitly archived audio into app-private storage.
+- Session history is bounded to 100 editing steps. Undo references retain source
+  grants; originals are not deleted when a track/session is removed.
 
-The reasoning behind each of those, and the options that were rejected, is in
-[`DECISIONS.md`](DECISIONS.md). Read it before changing anything under `audio/`
-— the threading and audio-focus rules are easy to break with a change that
-compiles cleanly.
+## Verification status
 
-## Repository Layout
+Host tests cover the meditation schedule, 500/600 ms fades, selections, repeat
+limits, crossfade boundaries, gain transitions, ducking, timers, history,
+serialization, cancellation, RIFF limits and exact playback-renderer/WAV sample
+parity. See [the verification record](docs/ACCEPTANCE.md) for current run results.
+Physical-device listening, OEM battery behavior, real output changes, Musicolet
+playback and the acceptance run using the user's three recordings remain release
+requirements. A UI control alone is not evidence of a completed feature.
 
-| Path             | What                                                               |
-| ---------------- | ------------------------------------------------------------------ |
-| `app/`           | The single Gradle module; all app code.                            |
-| `docs/`          | Development, tooling, deployment, security, supply-chain docs.     |
-| `scripts/`       | Thin `./gradlew` wrappers, plus the two release scripts.           |
-| `fastlane/`      | Store listing copy and release notes, shared by Play and F-Droid.  |
-| `fdroid/`        | Config for our F-Droid repository, and the f-droid.org submission. |
-| `extras/github/` | Opt-in GitHub hygiene (CODEOWNERS, gitleaks, dependency review).   |
-| `SPEC.md`        | The MVP product spec.                                              |
-| `DECISIONS.md`   | Architecture decisions and their reasoning.                        |
-| `AGENTS.md`      | Operating instructions for AI agents working in this repo.         |
-| `MANIFEST.md`    | Inventory of the 508.dev devkit this repo was generated from.      |
-
-## Privacy
-
-Everything stays on your device. The app requests no `INTERNET` permission, so
-it cannot phone home even by accident. It never asks for broad storage access
-either — only per-file read permission for the sounds you explicitly pick.
-
-See [`SECURITY.md`](SECURITY.md) for the full data-handling note and how to
-report a vulnerability.
-
-## Releases
-
-Versioning and publishing are automated. Merging a PR to `main` updates a
-standing release PR; merging _that_ tags a version and publishes the signed APK
-to GitHub Releases and our F-Droid repository, and the AAB to Play's internal
-track. Commit subjects are
-[Conventional Commits](https://www.conventionalcommits.org/) and decide the
-version.
-
-Full pipeline, versioning rules, signing, and one-time setup:
-[`docs/deployment.md`](docs/deployment.md). Per-branch Soundboard Beta builds
-and Obtainium setup are covered in [`docs/beta-builds.md`](docs/beta-builds.md).
-
-## License
-
-GPL-3.0. See [`LICENSE`](LICENSE).
+Upstream's original documentation and release/store claims are retained in
+[UPSTREAM-README](docs/UPSTREAM-README.md). Its automated publishing jobs are
+archived under `docs/upstream-workflows/`; they are inactive in this fork.

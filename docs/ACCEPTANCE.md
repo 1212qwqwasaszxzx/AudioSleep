@@ -15,7 +15,7 @@ provided to this workspace. Tests generate nonmusical signals locally.
   progression in a foreground service with the screen off. Tests require an online
   emulator/device and do not prove subjective audio quality.
 - Required build checks: `./gradlew check assembleDebug assembleDebugAndroidTest`.
-- Cloud run (2026-12-29): 77 JVM tests passed, zero failed/skipped. The full
+- Cloud run (2026-12-29): 78 JVM tests passed, zero failed/skipped. The full
   `check assembleDebug assembleDebugAndroidTest` invocation passed, including
   ktlint and Android lint. Both app and instrumentation APKs were built.
 - Instrumented tests: **2 compiled, 0 executed**. The API 36 x86_64 software
@@ -73,3 +73,5 @@ Keep the development issues open for unverified behavior. A development APK/draf
 release is for testing and is not production acceptance. A stable signed release
 requires the physical-device pass and the supplied-recording scenario. Configure
 signing securely in GitHub environment secrets; never commit keys or passwords.
+
+The final regression test covers a duration cutoff inside an overlapping crossfade: both voices receive the final per-track fade. The initial hosted GitHub CI run also passed lint, JVM tests and APK assembly/upload; later branch updates run CI again.

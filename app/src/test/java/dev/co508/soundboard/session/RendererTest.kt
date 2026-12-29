@@ -151,4 +151,20 @@ class RendererTest {
         }
         assertEquals(0, bytes.size())
     }
+
+    @Test fun truncatedCrossfadeFadesEveryVoiceAtTheFinalBoundary() {
+        val track =
+            stem("loop").copy(
+                bMs = 1000,
+                repeat = RepeatMode.DURATION,
+                repeatDurationMs = 850,
+                crossfadeMs = 200,
+                fadeOutMs = 100,
+                fadeMode = FadeMode.EVERY_PLAY,
+            )
+        val scheduled = Timeline.compile(MixSession(durationMs = 2000, tracks = listOf(track))).tracks.single()
+        var gain = 0.0
+        scheduled.voicesAt(840.0) { _, value -> gain += value }
+        assertEquals(.1, gain, 1e-9)
+    }
 }

@@ -66,7 +66,7 @@ data class ScheduledTrack(
                 if (!hasPrevious || track.crossfadeMs == 0L) {
                     gain *= ramp(offset, track.fadeInMs)
                 }
-                if (!hasNext || track.crossfadeMs == 0L) {
+                if (!hasNext || track.crossfadeMs == 0L || iterationEnd == endMs) {
                     gain *= ramp(iterationEnd - sessionMs, track.fadeOutMs)
                 }
             } else {

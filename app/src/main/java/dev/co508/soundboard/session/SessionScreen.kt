@@ -3,24 +3,45 @@ package dev.co508.soundboard.session
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,9 +51,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -51,9 +76,13 @@ fun timeLabel(ms: Long): String {
 }
 
 @Composable
-fun SessionScreen(onOpenDrawer: () -> Unit) {
+fun SessionScreen(
+    onOpenDrawer: () -> Unit,
+    onOpenLibrary: () -> Unit = {},
+) {
     val context = LocalContext.current
-    val c = remember { (context.applicationContext as SoundboardApp).sessions }
+    val app = context.applicationContext as SoundboardApp
+    val c = app.sessions
     val session by c.session.collectAsStateWithLifecycle()
     val saved by c.saved.collectAsStateWithLifecycle()
     val transport by c.transport.state.collectAsStateWithLifecycle()
@@ -62,19 +91,33 @@ fun SessionScreen(onOpenDrawer: () -> Unit) {
     val busy by c.busy.collectAsStateWithLifecycle()
     val progress by c.progress.collectAsStateWithLifecycle()
     val message by c.message.collectAsStateWithLifecycle()
-    var editor by remember { mutableStateOf<String?>(null) }
+    val preferences = remember { context.getSharedPreferences("mix-guide", 0) }
+    var tutorial by rememberSaveable { mutableStateOf(!preferences.getBoolean("seen-v2", false)) }
+    var editor by remember { mutableStateOf<Pair<String, TrackPage>?>(null) }
     var manager by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
     var timer by remember { mutableStateOf(false) }
     var speech by remember { mutableStateOf(false) }
+    var tools by remember { mutableStateOf(false) }
+    var transfers by remember { mutableStateOf(false) }
+    var mainMenu by remember { mutableStateOf(false) }
+    var review by remember { mutableStateOf(false) }
     var includeAudio by remember { mutableStateOf(false) }
     var replacement by remember { mutableStateOf<String?>(null) }
+    var deleteMix by remember { mutableStateOf<String?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var muted by remember { mutableStateOf(setOf<String>()) }
+    val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
         while (isActive) {
             now = System.currentTimeMillis()
             delay(250)
+        }
+    }
+    LaunchedEffect(message) {
+        message?.let {
+            snackbar.showSnackbar(it, duration = SnackbarDuration.Long)
+            c.report(null)
         }
     }
     LaunchedEffect(transport.mode) { if (transport.mode == SessionTransport.Mode.STOPPED) muted = emptySet() }
@@ -83,8 +126,8 @@ fun SessionScreen(onOpenDrawer: () -> Unit) {
             if (it.isNotEmpty()) c.importFiles(it)
         }
     val replace =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) c.importFiles(listOf(uri), replacement)
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+            if (it != null) c.importFiles(listOf(it), replacement)
             replacement = null
         }
     val export =
@@ -112,276 +155,470 @@ fun SessionScreen(onOpenDrawer: () -> Unit) {
             }
         }
     val problems = remember(session) { c.validationProblems() }
-    val timeline = remember(session) { runCatching { Timeline.compile(session) }.getOrNull() }
-    DrawerScaffold(onOpenDrawer = onOpenDrawer, title = { Text("Sessions") }) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item {
-                Text(session.name, style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    "${timeLabel(transport.positionMs)} / ${timeLabel(session.durationMs)}",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                LinearProgressIndicator(progress = {
-                    (
-                        transport.positionMs.toFloat() /
-                            session.durationMs.coerceAtLeast(1)
-                    ).coerceIn(0f, 1f)
-                }, modifier = Modifier.fillMaxWidth())
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = {
-                        if (transport.mode ==
-                            SessionTransport.Mode.PLAYING
-                        ) {
-                            c.transport.pause()
-                        } else {
-                            c.play()
-                        }
-                    }, enabled = busy == null) {
-                        Text(
-                            when (transport.mode) {
-                                SessionTransport.Mode.PLAYING -> "Pause"
-                                SessionTransport.Mode.PAUSED -> "Resume"
-                                else -> "Play session"
-                            },
-                        )
-                    }
-                    OutlinedButton(onClick = c::stop) { Text("Stop / rewind") }
-                    TextButton(onClick = c::restart, enabled = busy == null) { Text("Restart") }
-                }
-                if (transport.error != null) Text(transport.error.orEmpty(), color = MaterialTheme.colorScheme.error)
-                if (preview.mode != SessionTransport.Mode.STOPPED) {
-                    Text("Transition preview • ${timeLabel(preview.positionMs)} (separate clock)")
-                    TextButton(onClick = { c.previewTransport.stop() }) { Text("Stop preview") }
-                }
-                if (preview.error != null) Text(preview.error.orEmpty(), color = MaterialTheme.colorScheme.error)
-                val deadline = sleepDeadline(c.transport.timer, transport.positionMs, now)
-                if (deadline != null) {
-                    Text("Temporary sleep timer: ${timeLabel(deadline.remainingMs)} remaining")
-                    Text(
-                        if (c.transport.timer is SleepTimer.Countdown) {
-                            "Countdown pauses with playback"
-                        } else {
-                            "Clock-time deadline continues while paused"
-                        },
-                    )
-                }
-                FlowRow {
-                    TextButton(onClick = { manager = true }) { Text("Saved sessions") }
-                    TextButton(onClick = { settings = true }) { Text("Session settings") }
-                    TextButton(onClick = { timer = true }) { Text("Sleep timer") }
-                    TextButton(onClick = { speech = true }) { Text("Speech reduction") }
-                }
-                Text("Master volume: ${"%.2f".format(session.masterVolume * 100)}%")
-                Slider(
-                    value = session.masterVolume.toFloat().coerceIn(0f, 1f),
-                    onValueChange = { c.liveVolume(null, (it * 100).roundToInt() / 100.0) },
-                    onValueChangeFinished = c::finishVolumeEdit,
-                )
-                FlowRow {
-                    TextButton(onClick = c::undo, enabled = c.canUndo && busy == null) { Text("Undo") }
-                    TextButton(onClick = c::redo, enabled = c.canRedo && busy == null) { Text("Redo") }
-                    TextButton(onClick = c::save, enabled = busy == null) { Text("Save now") }
-                    Button(
-                        onClick = { pick.launch(arrayOf("audio/*")) },
-                        enabled = busy == null,
-                    ) { Text("Add audio files") }
-                }
-                if (problems.isNotEmpty()) {
-                    Card {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(
-                                "Adjust these settings before playback/export",
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                            problems.forEach { Text("• $it") }
-                        }
-                    }
-                }
-                if (busy != null) {
-                    Text(busy.orEmpty())
-                    LinearProgressIndicator(progress = { progress.toFloat() }, modifier = Modifier.fillMaxWidth())
-                    TextButton(onClick = c::cancelWork) { Text("Cancel operation") }
-                }
-                if (message != null) {
-                    Text(message.orEmpty())
-                    TextButton(onClick = { c.report(null) }) { Text("Dismiss message") }
-                }
+    DrawerScaffold(onOpenDrawer = onOpenDrawer, title = { Text("My mix") }, actions = {
+        IconButton(onClick = { tutorial = true }) { Icon(Icons.Default.HelpOutline, "First-time tutorial") }
+        Box {
+            IconButton(onClick = { mainMenu = true }) { Icon(Icons.Default.MoreVert, "Mix menu") }
+            DropdownMenu(mainMenu, { mainMenu = false }) {
+                DropdownMenuItem(text = { Text("Mix settings") }, onClick = {
+                    mainMenu = false
+                    settings = true
+                })
+                DropdownMenuItem(text = { Text("Saved mixes") }, onClick = {
+                    mainMenu = false
+                    manager = true
+                })
+                DropdownMenuItem(text = { Text("Undo") }, enabled = c.canUndo && busy == null, onClick = {
+                    mainMenu =
+                        false
+                    ; c.undo()
+                })
+                DropdownMenuItem(text = { Text("Redo") }, enabled = c.canRedo && busy == null, onClick = {
+                    mainMenu =
+                        false
+                    ; c.redo()
+                })
+                DropdownMenuItem(text = { Text("Export & backup") }, onClick = {
+                    mainMenu = false
+                    transfers = true
+                })
+                DropdownMenuItem(text = { Text("More tools") }, onClick = {
+                    mainMenu = false
+                    tools = true
+                })
             }
-            itemsIndexed(session.tracks, key = { _, t -> t.id }) { index, t ->
+        }
+    }) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text("${index + 1}. ${t.name}", style = MaterialTheme.typography.titleMedium)
-                        Text("A ${timeLabel(t.aMs)} → B ${timeLabel(t.bMs)} • ${repeatLabel(t.repeat)}")
-                        val scheduled = timeline?.tracks?.find { it.track.id == t.id }
-                        if (scheduled != null) {
-                            Text("Session ${timeLabel(scheduled.startMs)} → ${timeLabel(scheduled.endMs)}")
-                            scheduled.changes.filter { it.atMs >= transport.positionMs }.take(2).forEach {
-                                Text(
-                                    "Volume change at ${timeLabel(
-                                        it.atMs,
-                                    )} → ${(it.target * 100).toInt()}% over ${it.transitionMs} ms",
-                                )
-                            }
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                session.name,
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = { settings = true },
+                            ) { Icon(Icons.Default.Edit, "Edit mix name and duration") }
                         }
-                        Text("Volume: ${"%.2f".format(t.volume * 100)}%")
-                        Slider(
-                            value = t.volume.toFloat().coerceIn(0f, 1f),
-                            onValueChange = { c.liveVolume(t.id, (it * 100).roundToInt() / 100.0) },
-                            onValueChangeFinished = c::finishVolumeEdit,
+                        Text(
+                            "${editTime(transport.positionMs)} / ${editTime(session.durationMs)}",
+                            style = MaterialTheme.typography.labelLarge,
                         )
-                        if (missing[t.id] !=
-                            null
+                        LinearProgressIndicator(progress = {
+                            (
+                                transport.positionMs.toFloat() /
+                                    session.durationMs.coerceAtLeast(1)
+                            ).coerceIn(0f, 1f)
+                        }, modifier = Modifier.fillMaxWidth())
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(missing[t.id].orEmpty(), color = MaterialTheme.colorScheme.error)
-                        }
-                        FlowRow {
-                            TextButton(onClick = { editor = t.id }) { Text("Edit audio") }
-                            TextButton(
-                                onClick = { c.audition(t.id) },
-                                enabled = busy == null,
-                            ) { Text("Play audio only") }
-                            TextButton(onClick = {
-                                val mute = t.id !in muted
-                                muted = if (mute) muted + t.id else muted - t.id
-                                c.toggleTrack(t.id, mute)
-                            }, enabled = transport.mode != SessionTransport.Mode.STOPPED) {
-                                Text(
-                                    if (t.id in
-                                        muted
+                            Button(
+                                onClick = {
+                                    if (transport.mode ==
+                                        SessionTransport.Mode.PLAYING
                                     ) {
-                                        "Unmute"
+                                        c.transport.pause()
                                     } else {
-                                        "Mute"
+                                        c.play()
+                                    }
+                                },
+                                enabled = busy == null && session.tracks.isNotEmpty() && problems.isEmpty(),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    if (transport.mode ==
+                                        SessionTransport.Mode.PLAYING
+                                    ) {
+                                        Icons.Default.Pause
+                                    } else {
+                                        Icons.Default.PlayArrow
+                                    },
+                                    null,
+                                )
+                                Text(
+                                    when (transport.mode) {
+                                        SessionTransport.Mode.PLAYING -> "Pause mix"
+                                        SessionTransport.Mode.PAUSED -> "Resume mix"
+                                        else -> "Play mix"
                                     },
                                 )
                             }
-                            TextButton(
-                                onClick = {
-                                    replacement = t.id
-                                    replace.launch(arrayOf("audio/*"))
-                                },
-                                enabled =
-                                    busy == null,
-                            ) { Text("Replace file") }
-                            TextButton(onClick = {
-                                c.edit {
-                                    it.copy(
-                                        tracks =
-                                            it.tracks.filterNot { track ->
-                                                track.id ==
-                                                    t.id
-                                            },
-                                    )
-                                }
-                            }, enabled = busy == null) { Text("Remove") }
-                            if (index > 0) {
-                                TextButton(onClick = {
-                                    c.edit { s ->
-                                        val tracks = s.tracks.toMutableList()
-                                        tracks[index] = tracks[index - 1]
-                                        tracks[
-                                            index -
-                                                1,
-                                        ] =
-                                            t
-                                        s.copy(tracks = tracks)
-                                    }
-                                }) { Text("Move up") }
+                            OutlinedButton(onClick = c::stop) {
+                                Icon(Icons.Default.Stop, null)
+                                Text("Stop")
                             }
+                        }
+                        if (preview.mode !=
+                            SessionTransport.Mode.STOPPED
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Listening to a preview",
+                                    modifier = Modifier.weight(1f),
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                TextButton(onClick = { c.previewTransport.stop() }) { Text("Stop preview") }
+                            }
+                        }
+                        val error = transport.error ?: preview.error
+                        if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
+                        sleepDeadline(c.transport.timer, transport.positionMs, now)?.let { deadline ->
+                            TextButton(
+                                onClick = { timer = true },
+                            ) { Text("Sleep timer · ${editTime(deadline.remainingMs)} remaining") }
                         }
                     }
                 }
-            }
-            item {
-                if (session.tracks.isEmpty()) {
-                    Text(
-                        "Add local audio to build a session. Original files remain unchanged.",
-                    )
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    item {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { pick.launch(arrayOf("audio/*")) }, enabled = busy == null) {
+                                Icon(Icons.Default.Add, null)
+                                Text("Add audio")
+                            }
+                            TextButton(onClick = onOpenLibrary, enabled = busy == null) { Text("Audio library") }
+                        }
+                    }
+                    if (busy != null) {
+                        item {
+                            Card {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(busy.orEmpty())
+                                    LinearProgressIndicator(
+                                        progress = { progress.toFloat() },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    TextButton(onClick = c::cancelWork) { Text("Cancel") }
+                                }
+                            }
+                        }
+                    }
+                    if (problems.isNotEmpty()) {
+                        item {
+                            OutlinedButton(onClick = {
+                                review = true
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    "${problems.size} setting(s) need attention · Review",
+                                )
+                            }
+                        }
+                    }
+                    if (session.tracks.isEmpty()) {
+                        item {
+                            Card {
+                                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    TutorialPicture(0)
+                                    Text("Build your first mix", style = MaterialTheme.typography.titleLarge)
+                                    Text(
+                                        "Add your recordings, then use Trim, Loop, Fades or Volume changes on each audio card.",
+                                    )
+                                    TextButton(onClick = { tutorial = true }) { Text("Show me how") }
+                                }
+                            }
+                        }
+                    }
+                    itemsIndexed(session.tracks, key = { _, t -> t.id }) { index, track ->
+                        var menu by remember(track.id) { mutableStateOf(false) }
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            track.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            "${shortDuration(track.bMs - track.aMs)} · ${repeatLabel(track.repeat)}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                    Box {
+                                        IconButton(
+                                            onClick = { menu = true },
+                                        ) { Icon(Icons.Default.MoreVert, "Options for ${track.name}") }
+                                        DropdownMenu(menu, { menu = false }) {
+                                            DropdownMenuItem(text = { Text("Listen to this audio only") }, onClick = {
+                                                menu =
+                                                    false
+                                                ; c.audition(track.id)
+                                            }, enabled = busy == null)
+                                            DropdownMenuItem(text = {
+                                                Text(
+                                                    "Name, start time & bookmarks",
+                                                )
+                                            }, onClick = {
+                                                menu =
+                                                    false
+                                                ; editor = track.id to TrackPage.MORE
+                                            })
+                                            DropdownMenuItem(text = { Text("Replace file") }, onClick = {
+                                                menu = false
+                                                replacement =
+                                                    track.id
+                                                replace.launch(arrayOf("audio/*"))
+                                            }, enabled = busy == null)
+                                            if (index >
+                                                0
+                                            ) {
+                                                DropdownMenuItem(text = { Text("Move up") }, onClick = {
+                                                    menu = false
+                                                    c.edit { s ->
+                                                        val tracks = s.tracks.toMutableList()
+                                                        tracks[index] = tracks[index - 1]
+                                                        tracks[
+                                                            index -
+                                                                1,
+                                                        ] =
+                                                            track
+                                                        s.copy(tracks = tracks)
+                                                    }
+                                                })
+                                            }
+                                            DropdownMenuItem(text = { Text("Remove from mix") }, onClick = {
+                                                menu =
+                                                    false
+                                                ; c.edit {
+                                                    it.copy(
+                                                        tracks =
+                                                            it.tracks.filterNot { t ->
+                                                                t.id ==
+                                                                    track.id
+                                                            },
+                                                    )
+                                                }
+                                            })
+                                        }
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "Volume ${"%.2f".format(track.volume * 100)}%",
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                    TextButton(onClick = {
+                                        val mute =
+                                            track.id !in muted
+                                        muted = if (mute) muted + track.id else muted - track.id
+                                        c.toggleTrack(track.id, mute)
+                                    }, enabled = transport.mode != SessionTransport.Mode.STOPPED) {
+                                        Text(
+                                            if (track.id in
+                                                muted
+                                            ) {
+                                                "Unmute"
+                                            } else {
+                                                "Mute"
+                                            },
+                                        )
+                                    }
+                                }
+                                Slider(
+                                    value = track.volume.toFloat().coerceIn(0f, 1f),
+                                    onValueChange = {
+                                        c.liveVolume(
+                                            track.id,
+                                            (it * 100).roundToInt() / 100.0,
+                                        )
+                                    },
+                                    onValueChangeFinished = c::finishVolumeEdit,
+                                    enabled =
+                                        busy == null,
+                                )
+                                FlowRow {
+                                    listOf(
+                                        TrackPage.TRIM,
+                                        TrackPage.LOOP,
+                                        TrackPage.FADES,
+                                        TrackPage.CHANGES,
+                                    ).forEach { page ->
+                                        TextButton(onClick = { editor = track.id to page }) {
+                                            Text(
+                                                if (page ==
+                                                    TrackPage.CHANGES &&
+                                                    track.changes.isNotEmpty()
+                                                ) {
+                                                    "${page.title} (${track.changes.size})"
+                                                } else {
+                                                    page.title
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                                track.changes.firstOrNull()?.let {
+                                    Text(
+                                        volumeChangeSummary(track, it, session.tracks),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                if (missing[track.id] !=
+                                    null
+                                ) {
+                                    Text(
+                                        "File unavailable · use ⋮ → Replace file",
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        ExpandableSection(
+                            "Master volume",
+                            "${"%.0f".format(session.masterVolume * 100)}% for the whole mix",
+                        ) {
+                            Slider(
+                                value = session.masterVolume.toFloat().coerceIn(0f, 1f),
+                                onValueChange = {
+                                    c.liveVolume(
+                                        null,
+                                        (it * 100).roundToInt() / 100.0,
+                                    )
+                                },
+                                onValueChangeFinished = c::finishVolumeEdit,
+                                enabled =
+                                    busy == null,
+                            )
+                        }
+                    }
+                    item { TextButton(onClick = { manager = true }) { Text("Saved mixes") } }
                 }
-                Text("Export and backup", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "WAV includes saved session timing, not the temporary sleep timer. Settings-only backups may need file replacement on another device.",
-                )
-                FlowRow {
-                    Button(
-                        onClick = { export.launch("${session.name}.wav") },
-                        enabled =
-                            busy == null && problems.isEmpty() && session.tracks.isNotEmpty(),
-                    ) { Text("Export WAV") }
-                    TextButton(
-                        onClick = {
-                            includeAudio = false
-                            backup.launch("${session.name}-settings.zip")
-                        },
-                        enabled =
-                            busy == null,
-                    ) { Text("Back up settings") }
-                    TextButton(
-                        onClick = {
-                            includeAudio = true
-                            backup.launch("${session.name}-with-audio.zip")
-                        },
-                        enabled =
-                            busy == null,
-                    ) { Text("Back up with audio") }
-                    TextButton(
-                        onClick = { restore.launch(arrayOf("application/zip", "application/octet-stream")) },
-                        enabled =
-                            busy == null,
-                    ) { Text("Restore backup") }
-                }
-                Text(
-                    "Session edits stop and rewind playback; volume sliders apply live. Stop rewinds; pause freezes the session clock. Device audio behavior is under validation.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
             }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
     }
-    session.tracks.find { it.id == editor }?.let { track ->
-        TrackEditor(track, session, c, onClose = { editor = null })
+    editor?.let { (id, page) ->
+        session.tracks.find { it.id == id }?.let { TrackEditor(it, session, c, { editor = null }, page) }
+    }
+    if (tutorial) {
+        MixTutorial {
+            tutorial = false
+            preferences.edit().putBoolean("seen-v2", true).apply()
+        }
     }
     if (settings) {
-        SessionSettings(session, onClose = { settings = false }) { next ->
+        SessionSettings(session, { settings = false }) { next ->
             c.edit { next }
             settings = false
         }
     }
-    if (timer) TimerEditor(c, onClose = { timer = false })
+    if (timer) TimerEditor(c) { timer = false }
     if (speech) {
-        SpeechEditor(session, onClose = { speech = false }) { next ->
+        SpeechEditor(session, { speech = false }) { next ->
             c.edit { it.copy(ducking = next) }
-            speech =
-                false
+            speech = false
+        }
+    }
+    if (tools) {
+        EditorWindow("More tools", { tools = false }) {
+            OutlinedButton(onClick = {
+                tools = false
+                timer = true
+            }, modifier = Modifier.fillMaxWidth()) { Text("Sleep timer") }
+            OutlinedButton(onClick = {
+                tools = false
+                speech = true
+            }, modifier = Modifier.fillMaxWidth()) { Text("Speech reduction") }
+            TextButton(onClick = c::restart) { Text("Restart mix from beginning") }
+            TextButton(onClick = c::save) { Text("Save now") }
+        }
+    }
+    if (transfers) {
+        EditorWindow("Export & backup", { transfers = false }) {
+            Text("Export a WAV to listen in Musicolet. Temporary sleep timers and preview mutes are excluded.")
+            Button(
+                onClick = {
+                    export.launch("${session.name}.wav")
+                    transfers = false
+                },
+                enabled =
+                    busy == null && problems.isEmpty() && session.tracks.isNotEmpty(),
+            ) { Text("Export mix as WAV") }
+            ExpandableSection("Session backups", "Save settings, optionally including the source audio") {
+                TextButton(onClick = {
+                    includeAudio = false
+                    backup.launch("${session.name}-settings.zip")
+                    transfers =
+                        false
+                }) { Text("Back up settings only") }
+                TextButton(onClick = {
+                    includeAudio = true
+                    backup.launch("${session.name}-with-audio.zip")
+                    transfers =
+                        false
+                }) { Text("Back up with audio") }
+                TextButton(onClick = {
+                    restore.launch(arrayOf("application/zip", "application/octet-stream"))
+                    transfers =
+                        false
+                }) { Text("Restore backup") }
+            }
         }
     }
     if (manager) {
-        EditorWindow("Saved sessions", { manager = false }) {
-            FlowRow {
+        EditorWindow("Saved mixes", { manager = false }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     c.create()
                     manager = false
-                }) { Text("Create") }
+                }) { Text("New mix") }
                 TextButton(onClick = {
                     c.duplicate()
                     manager = false
                 }) { Text("Duplicate current") }
             }
             saved.forEach { s ->
-                Text(s.name, style = MaterialTheme.typography.titleMedium)
-                Text("${timeLabel(s.durationMs)} • ${s.tracks.size} audio files")
-                FlowRow {
-                    TextButton(onClick = {
-                        c.open(s)
-                        manager = false
-                    }) { Text("Open") }
-                    TextButton(onClick = { c.delete(s.id) }) { Text("Delete session") }
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(s.name, style = MaterialTheme.typography.titleMedium)
+                        Text("${shortDuration(s.durationMs)} · ${s.tracks.size} recordings")
+                        Row {
+                            TextButton(onClick = {
+                                c.open(s)
+                                manager = false
+                            }) { Text("Open") }
+                            TextButton(onClick = { deleteMix = s.id }) { Text("Delete") }
+                        }
+                    }
                 }
             }
-            Text("Rename in Session settings. Deletion affects the saved session only; audio originals are retained.")
         }
+    }
+    if (deleteMix !=
+        null
+    ) {
+        AlertDialog(
+            onDismissRequest = { deleteMix = null },
+            title = { Text("Delete this saved mix?") },
+            text = { Text("Original audio files will stay on your phone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    c.delete(deleteMix!!)
+                    deleteMix =
+                        null
+                }) { Text("Delete mix") }
+            },
+            dismissButton = { TextButton(onClick = { deleteMix = null }) { Text("Keep mix") } },
+        )
+    }
+    if (review) {
+        AlertDialog(onDismissRequest = { review = false }, title = { Text("Before you play") }, text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                problems.forEach { Text(it) }
+            }
+        }, confirmButton = { TextButton(onClick = { review = false }) { Text("Got it") } })
     }
 }
 
@@ -389,17 +626,34 @@ fun SessionScreen(onOpenDrawer: () -> Unit) {
 internal fun EditorWindow(
     title: String,
     onClose: () -> Unit,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
-            Column(
-                Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(title, style = MaterialTheme.typography.headlineSmall)
-                TextButton(onClick = onClose) { Text("Close") }
-                content()
+            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2,
+                    )
+                    IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close") }
+                }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = content,
+                )
+                footer?.invoke()
             }
         }
     }
@@ -411,7 +665,9 @@ internal fun NumberField(
     value: Long,
     onChange: (Long) -> Unit,
 ) {
-    var text by remember(value) { mutableStateOf(value.toString()) }
+    var focused by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf(value.toString()) }
+    LaunchedEffect(value) { if (!focused) text = value.toString() }
     OutlinedTextField(
         value = text,
         onValueChange = {
@@ -421,7 +677,7 @@ internal fun NumberField(
         label = { Text(label) },
         singleLine = true,
         isError = text.toLongOrNull() == null || value < 0,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
     )
 }
 
@@ -431,8 +687,13 @@ internal fun PercentField(
     value: Double,
     onChange: (Double) -> Unit,
 ) {
-    var text by remember(value) {
-        mutableStateOf("%.2f".format(java.util.Locale.ROOT, value * 100).trimEnd('0').trimEnd('.'))
+    var focused by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf("%.2f".format(java.util.Locale.ROOT, value * 100).trimEnd('0').trimEnd('.')) }
+    LaunchedEffect(value) {
+        if (!focused) {
+            text =
+                "%.2f".format(java.util.Locale.ROOT, value * 100).trimEnd('0').trimEnd('.')
+        }
     }
     OutlinedTextField(
         value = text,
@@ -443,7 +704,7 @@ internal fun PercentField(
         label = { Text("$label (%)") },
         singleLine = true,
         isError = value !in 0.0..1.0,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
     )
 }
 
@@ -458,15 +719,15 @@ private fun SessionSettings(
     var minutes by remember { mutableLongStateOf(s.durationMs / 60_000 % 60) }
     var seconds by remember { mutableLongStateOf(s.durationMs / 1000 % 60) }
     var error by remember { mutableStateOf<String?>(null) }
-    EditorWindow("Session settings", onClose) {
+    EditorWindow("Mix settings", onClose) {
         OutlinedTextField(draft.name, {
             draft = draft.copy(name = it)
         }, label = { Text("Session name") }, modifier = Modifier.fillMaxWidth())
         NumberField("Total duration — hours", hours) { hours = it }
         NumberField("Minutes (0–59)", minutes) { minutes = it }
         NumberField("Seconds (0–59)", seconds) { seconds = it }
-        NumberField(
-            "Session final fade-out (ms; 0 disables)",
+        TimeField(
+            "Whole-mix fade out · 0 turns it off",
             draft.finalFadeMs,
         ) { draft = draft.copy(finalFadeMs = it) }
         PercentField("Master volume", draft.masterVolume) { draft = draft.copy(masterVolume = it) }
@@ -523,10 +784,10 @@ private fun TimerEditor(
             )
             Text("Clock deadline stays fixed while paused.")
         } else {
-            NumberField("Countdown duration (ms)", duration) { duration = it }
+            TimeField("Countdown duration", duration) { duration = it }
             Text("Countdown freezes while playback is paused.")
         }
-        NumberField("Final fade-out (ms; 0 stops immediately)", fade) { fade = it }
+        TimeField("Final fade out · 0 stops immediately", fade) { fade = it }
         if (error != null) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
         Button(onClick = {
             try {
@@ -539,7 +800,7 @@ private fun TimerEditor(
                             now
                                 .withHour(time.hour)
                                 .withMinute(time.minute)
-                                .withSecond(0)
+                                .withSecond(time.second)
                                 .withNano(0)
                         if (!end.isAfter(now)) end = end.plusDays(1)
                         deadline = end.toInstant().toEpochMilli()

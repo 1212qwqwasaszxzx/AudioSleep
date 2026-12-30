@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import dev.co508.soundboard.data.Sound
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -250,6 +251,7 @@ class SessionController(
     fun importFiles(
         uris: List<Uri>,
         replacementId: String? = null,
+        library: Map<String, Sound> = emptyMap(),
     ) = work("Importing audio") {
         transport.stopAndJoin()
         previewTransport.stopAndJoin()
@@ -263,6 +265,7 @@ class SessionController(
             val old = session.value.tracks.find { it.id == replacementId }
             val t =
                 old?.copy(uri = uri.toString(), sourceDurationMs = audio.durationMs)
+                    ?: library[uri.toString()]?.let { libraryTrack(it, audio.durationMs) }
                     ?: MixTrack(name = name, uri = uri.toString(), sourceDurationMs = audio.durationMs)
             decoded.remove(t.id)?.close()
             decoded[t.id] = audio
@@ -296,6 +299,23 @@ class SessionController(
                 )}"
             },
         )
+    }
+
+    fun importLibrary(sounds: List<Sound>) {
+        val additions = sounds.filterNot { sound -> session.value.tracks.any { it.uri == sound.uri } }
+        if (additions.isEmpty()) {
+            report("These sounds are already in My mix")
+            return
+        }
+        importFiles(additions.map { Uri.parse(it.uri) }, library = additions.associateBy { it.uri })
+    }
+
+    fun saveTrack(
+        track: MixTrack,
+        playAfter: Boolean,
+    ) {
+        updateTrack(track.id) { track }
+        if (playAfter) play() else report("Changes saved. Tap Play mix to hear them from the start.")
     }
 
     fun validationProblems(): List<String> =
@@ -404,10 +424,14 @@ class SessionController(
     }
 
     fun audition(id: String) {
-        val t = session.value.tracks.firstOrNull { it.id == id } ?: return
-        val duration = t.bMs - t.aMs
+        val track = session.value.tracks.firstOrNull { it.id == id } ?: return
+        auditionDraft(track)
+    }
+
+    fun auditionDraft(track: MixTrack) {
+        val duration = track.bMs - track.aMs
         if (duration <= 0) {
-            report("Adjust A–B before auditioning")
+            report("Start must be before End")
             return
         }
         val solo =
@@ -417,7 +441,7 @@ class SessionController(
                 ducking = SpeechReduction(),
                 tracks =
                     listOf(
-                        t.copy(
+                        track.copy(
                             start = Trigger(),
                             repeat = RepeatMode.ONCE,
                             crossfadeMs = 0,

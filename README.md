@@ -1,5 +1,9 @@
 # AudioSleep
 
+Start here: [first-mix tutorial](docs/USER-GUIDE.md). The same six-step guide opens
+on first use and can be replayed with **?**. Trim, Loop, Fades and Volume changes
+now open focused editors directly from each audio card.
+
 An offline Android mixer for local audio, derived from
 [Soundboard by 508.dev](https://github.com/508-dev/soundboard). GPL-3.0; see
 [LICENSE](LICENSE), [NOTICE](NOTICE.md) and the retained in-app attribution.
@@ -14,8 +18,8 @@ of the user's acceptance scenario. Track remaining verification in the
 ## Implemented behavior
 
 - Multiple SAF file imports; read-only references to originals, independent track
-  volume, master volume and linked stereo peak protection. The original Soundboard
-  remains available from the drawer. Only one playback workspace runs at a time.
+  volume, master volume and linked stereo peak protection. My mix is the single playback/editing workspace. Older Soundboard files remain
+  in Audio library and can be added without picking them again.
 - Named sessions with custom H:M:S duration and final fade, create/open/rename/delete,
   duplication, track order, atomic JSON storage, automatic saves and undo/redo.
 - Zoomable waveform with A/B handles and source-time bookmark markers; exact ms

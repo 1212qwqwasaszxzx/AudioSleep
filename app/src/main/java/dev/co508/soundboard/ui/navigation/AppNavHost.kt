@@ -5,7 +5,6 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import dev.co508.soundboard.ui.SoundboardScreen
 import dev.co508.soundboard.ui.about.AboutScreen
 import dev.co508.soundboard.ui.about.LicensesScreen
 import dev.co508.soundboard.ui.help.HowToUseScreen
@@ -32,9 +31,13 @@ fun AppNavHost(
     ) {
         composable(Destination.Sessions.route) {
             dev.co508.soundboard.session
-                .SessionScreen(onOpenDrawer)
+                .SessionScreen(onOpenDrawer, onOpenLibrary = { navController.navigate(Destination.Library.route) })
         }
-        composable(Destination.Soundboard.route) { SoundboardScreen(onOpenDrawer = onOpenDrawer) }
+        composable(Destination.Library.route) {
+            dev.co508.soundboard.session.AudioLibraryScreen(onOpenDrawer) {
+                navController.popBackStack(Destination.Sessions.route, false)
+            }
+        }
         composable(Destination.HowToUse.route) { HowToUseScreen(onOpenDrawer = onOpenDrawer) }
         composable(Destination.About.route) {
             AboutScreen(

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="nav_sessions">Sessions</string>
+    <string name="nav_sessions">My mix</string>
+    <string name="nav_audio_library">Audio library</string>
     <string name="app_name">AudioSleep</string>
 
     <!-- Main screen -->

@@ -504,3 +504,23 @@ not covered — ExoPlayer behaviour, the foreground service lifecycle, SAF
 permission persistence — all need a real device or emulator and are verified by
 hand for now. Add `androidTest` coverage when the audio layer next changes
 shape.
+
+
+## One playback workspace in AudioSleep
+
+User testing found that Sessions and the inherited Soundboard looked related but
+used independent playback engines. Edits in one did not affect the other, and two
+playback destinations made the common trim/fade/schedule workflow hard to learn.
+My mix now owns the playback/editing UI. The old Soundboard route is retained as an
+Audio library route for navigation compatibility, but it no longer starts a second
+player. Existing DataStore files, categories and SAF references are retained; adding
+library sounds creates session tracks with the original names and gain, without
+changing their file references. The upstream implementation remains in source for
+attribution and historical compatibility.
+
+Track editing is divided into Trim, Loop, Fades, Volume changes and More. A pinned
+Save & play action explicitly commits a snapshot and restarts the session; Save only
+keeps it for the next play. Live volume sliders still update the active renderer.
+Previewing a draft is isolated, and closing the editor stops its preview. Times can
+be entered as minutes:seconds.milliseconds or raw ms; parsing is exact, not floating
+point. The first-use tutorial is persisted separately from saved audio settings.

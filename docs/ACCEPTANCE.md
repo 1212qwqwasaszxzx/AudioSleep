@@ -75,3 +75,30 @@ requires the physical-device pass and the supplied-recording scenario. Configure
 signing securely in GitHub environment secrets; never commit keys or passwords.
 
 The final regression test covers a duration cutoff inside an overlapping crossfade: both voices receive the final per-track fade. The initial hosted GitHub CI run also passed lint, JVM tests and APK assembly/upload; later branch updates run CI again.
+
+## Guided mixer update (#12)
+
+The UI now has one playback/editing workspace, My mix. Audio library preserves
+older Soundboard files and adds their name, URI and volume to session tracks.
+A six-page first-use tutorial and docs/USER-GUIDE.md explain trimming, independent
+fades, repeat choices, after-audio volume changes, saving, previews and export.
+
+The JVM suite now contains 84 tests, including exact time-entry round-trips,
+invalid input, preserved library metadata and human-readable after-end schedules.
+The former timing/rendering tests remain in place. Android UI interactions and
+physical audio have not been executed in this cloud machine.
+
+On the phone, verify:
+
+- First launch shows the tour; Skip/Finish persists, and ? reopens it.
+- The navigation drawer has My mix and Audio library, with no independent
+  Soundboard playback screen. Older library sounds can be added to My mix.
+- Trim accepts 0:15.250 to 0:45.000, waveform handles and numeric ms entry.
+  Listen to selection auditions the draft; closing stops that preview.
+- Fades accepts 500 ms in and 600 ms out separately, and the envelope responds.
+- Volume changes: Background waits for Meditation, delay zero, target 100%,
+  transition 15 seconds. Noise waits one further minute and rises to 80%.
+- Save only persists for the next play. Save & play restarts the same mix and
+  applies the edits. Main-screen volume sliders still change the live mix.
+- Stop/Pause, timers, bookmarks, undo/redo and backups remain accessible, and
+  existing session documents are retained without a migration/reset.

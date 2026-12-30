@@ -516,17 +516,21 @@ private fun VolumeChangeWizard(
         TimeField("Transition duration · 0 = instant", draft.transitionMs) { draft = draft.copy(transitionMs = it) }
         Card {
             Text(
-                volumeChangeSummary(
-                    track,
-                    if (mode ==
-                        "time"
-                    ) {
-                        draft.copy(trigger = draft.trigger.copy(afterTrackId = null))
-                    } else {
-                        draft
-                    },
-                    tracks,
-                ),
+                if (mode == "after" && draft.trigger.afterTrackId == null) {
+                    "Choose the audio to wait for above."
+                } else {
+                    volumeChangeSummary(
+                        track,
+                        if (mode ==
+                            "time"
+                        ) {
+                            draft.copy(trigger = draft.trigger.copy(afterTrackId = null))
+                        } else {
+                            draft
+                        },
+                        tracks,
+                    )
+                },
                 Modifier.padding(16.dp),
             )
         }

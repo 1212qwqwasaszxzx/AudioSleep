@@ -155,6 +155,23 @@ fun SessionScreen(
             }
         }
     val problems = remember(session) { c.validationProblems() }
+    val timeline = remember(session) { runCatching { Timeline.compile(session) }.getOrNull() }
+    val upcoming =
+        remember(session, transport.positionMs / 1000) {
+            val ends = timeline?.tracks?.associate { it.track.id to it.endMs }.orEmpty()
+            session.tracks.associate { t ->
+                t.id to
+                    t.changes
+                        .map { change ->
+                            change to (change.trigger.timeMs + (change.trigger.afterTrackId?.let { ends[it] } ?: 0L))
+                        }.filter { (change, at) ->
+                            at >= transport.positionMs ||
+                                (change.transitionMs > 0 && at + change.transitionMs > transport.positionMs)
+                        }.minByOrNull { it.second }
+                        ?.first
+            }
+        }
+
     DrawerScaffold(onOpenDrawer = onOpenDrawer, title = { Text("My mix") }, actions = {
         IconButton(onClick = { tutorial = true }) { Icon(Icons.Default.HelpOutline, "First-time tutorial") }
         Box {
@@ -456,7 +473,7 @@ fun SessionScreen(
                                         }
                                     }
                                 }
-                                track.changes.firstOrNull()?.let {
+                                upcoming[track.id]?.let {
                                     Text(
                                         volumeChangeSummary(track, it, session.tracks),
                                         style = MaterialTheme.typography.bodySmall,
